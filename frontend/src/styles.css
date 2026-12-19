@@ -230,3 +230,77 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 .card-head h2::before { content: ''; display: inline-block; width: 4px; height: 15px; background: var(--laranja); border-radius: 2px; margin-right: 8px; vertical-align: -2px; }
 .chip:hover:not(.on) { border-color: var(--laranja); }
 .kpi:first-child { border-left-color: var(--laranja); }
+
+/* ======================= Agenda em calendário ======================= */
+.cal-toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.cal-toolbar .acoes { flex-wrap: wrap; }
+.cal-titulo { font-size: 18px; color: var(--verde); margin: 0 0 0 6px; }
+.cal-visoes { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.cal-visoes button { border: 0; background: #fff; padding: 8px 14px; font-weight: 600; font-size: 14px; color: var(--texto); min-height: 38px; }
+.cal-visoes button + button { border-left: 1px solid var(--borda); }
+.cal-visoes button.on { background: var(--verde); color: #fff; }
+.cal-legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; margin-bottom: 12px; align-items: center; }
+.cal-legenda > span { display: inline-flex; align-items: center; gap: 5px; }
+.cal-dica { font-size: 12px; }
+.cal-legenda i, .cal-pontos i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+/* Cores por status */
+.st-agendado { --ev-bg: var(--verde-claro); --ev-bd: var(--verde); --ev-tx: var(--verde); }
+.st-realizado { --ev-bg: #e4f5ea; --ev-bd: #3aa564; --ev-tx: #1f7a43; }
+.st-cancelado { --ev-bg: #f1eeea; --ev-bd: #a99f92; --ev-tx: #8a8177; }
+.cal-legenda i, .cal-pontos i { background: var(--ev-bd); }
+
+/* Mês */
+.cal-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--borda); border-left: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.cal-dow { background: var(--creme); font-size: 12px; font-weight: 700; color: var(--mute); text-transform: uppercase; padding: 8px; text-align: center; border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+.cal-dia { min-height: 112px; padding: 4px 5px 6px; border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-dia:hover { background: #fdfbf7; }
+.cal-dia.fora { background: #faf8f4; }
+.cal-dia.fora .cal-num { color: #b8ae9f; }
+.cal-dia-topo { display: flex; justify-content: space-between; align-items: center; }
+.cal-num { font-size: 13px; font-weight: 600; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; }
+.cal-dia.hoje .cal-num { background: var(--laranja); color: #fff; }
+.cal-add { border: 0; background: none; color: var(--verde); font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 6px; opacity: 0; }
+.cal-dia:hover .cal-add, .cal-add:focus { opacity: 1; }
+.cal-add:hover { background: var(--verde-claro); }
+.cal-ev { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid var(--ev-bd); background: var(--ev-bg); color: var(--ev-tx); border-radius: 4px; padding: 2px 5px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev:hover { filter: brightness(.96); }
+.cal-ev.st-cancelado .cal-ev-txt { text-decoration: line-through; }
+.cal-ev-hora { font-weight: 700; }
+.cal-mais { font-size: 12px; color: var(--laranja-2); font-weight: 600; padding-left: 4px; }
+.cal-pontos { display: none; gap: 3px; flex-wrap: wrap; padding: 0 2px; }
+
+/* Semana */
+.cal-semana-wrap { overflow-x: auto; }
+.cal-semana { min-width: 720px; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.cal-sem-cab, .cal-sem-corpo { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+.cal-sem-cab { background: var(--creme); border-bottom: 1px solid var(--borda); }
+.cal-sem-dia { border: 0; border-left: 1px solid var(--borda); background: none; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--texto); }
+.cal-sem-dia small { font-size: 11px; text-transform: uppercase; color: var(--mute); font-weight: 700; }
+.cal-sem-dia strong { font-size: 17px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
+.cal-sem-dia.hoje strong { background: var(--laranja); color: #fff; }
+.cal-sem-dia:hover strong { box-shadow: 0 0 0 2px var(--verde-claro); }
+.cal-horas div { font-size: 11px; color: var(--mute); text-align: right; padding: 2px 6px 0 0; box-sizing: border-box; border-top: 1px solid transparent; }
+.cal-col { position: relative; border-left: 1px solid var(--borda); }
+.cal-col.hoje { background: #fffaf3; }
+.cal-slot { border-top: 1px solid #efe9df; box-sizing: border-box; }
+.cal-slot:hover { background: rgba(20, 97, 103, .05); cursor: pointer; }
+.cal-bloco { position: absolute; z-index: 2; text-align: left; border: 0; border-left: 3px solid var(--ev-bd); background: var(--ev-bg); color: var(--ev-tx); border-radius: 5px; padding: 3px 5px; font-size: 12px; line-height: 1.25; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.cal-bloco:hover { z-index: 3; box-shadow: 0 3px 10px rgba(0,0,0,.15); }
+.cal-bloco.st-cancelado { text-decoration: line-through; opacity: .8; }
+.cal-bloco-sub { font-size: 11px; opacity: .85; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Detalhe */
+.cal-det { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; }
+.cal-det dt { color: var(--mute); font-size: 13px; }
+.cal-det dd { margin: 0; }
+.cal-det dd::first-letter { text-transform: uppercase; }
+
+/* Celular: mês vira pontinhos coloridos por status */
+@media (max-width: 640px) {
+  .cal-titulo { font-size: 16px; width: 100%; margin: 4px 0 0; order: 5; }
+  .cal-dia { min-height: 58px; padding: 3px; align-items: center; }
+  .cal-ev, .cal-mais, .cal-add, .so-desktop { display: none; }
+  .cal-pontos { display: flex; justify-content: center; }
+  .cal-dow { padding: 6px 2px; font-size: 11px; }
+}
