@@ -4,13 +4,13 @@ Implementação do roteiro "Sistema Digital de Prontuário Veterinário": prontu
 
 | Camada | Tecnologia |
 |---|---|
-| Banco de dados | SQLite (arquivo único, sem instalação). Schema em `backend/src/db/schema.sql` |
-| Back-end (API) | Node.js 18+ e Express |
+| Banco de dados | SQLite embutido no Node.js (`node:sqlite`, arquivo único, nada para compilar). Schema em `backend/src/db/schema.sql` |
+| Back-end (API) | Node.js 22.13+ e Express |
 | Front-end | React 18 e Vite, responsivo para celular, tablet e computador |
 
 ## Como executar
 
-Pré-requisito: **Node.js 18 ou superior**.
+Pré-requisito: **Node.js 22.13 ou superior** (a versão LTS do site nodejs.org serve). Não é preciso instalar Visual Studio nem Python.
 
 ```bash
 npm run instalar      # instala dependências do back e do front

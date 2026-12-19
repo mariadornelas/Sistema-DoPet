@@ -1,14 +1,41 @@
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+// SQLite embutido no Node.js (22.13+): não precisa compilar nada nem instalar Visual Studio.
+// Silencia só o aviso "experimental" do módulo SQLite.
+const emitirAviso = process.emitWarning;
+process.emitWarning = (aviso, ...resto) => (String(aviso).includes('SQLite') ? undefined : emitirAviso.call(process, aviso, ...resto));
+const { DatabaseSync } = require('node:sqlite');
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'dopet.db');
 
-const db = new Database(DB_FILE);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const db = new DatabaseSync(DB_FILE);
+db.exec('PRAGMA journal_mode = WAL');
+db.exec('PRAGMA foreign_keys = ON');
+db.exec('PRAGMA busy_timeout = 5000');
+
+/**
+ * db.transaction(fn) devolve uma função que executa fn dentro de uma transação
+ * (COMMIT se der certo, ROLLBACK se lançar erro). Suporta transações aninhadas via SAVEPOINT.
+ */
+let nivel = 0;
+db.transaction = (fn) => (...args) => {
+  const sp = `sp_${nivel}`;
+  db.exec(nivel === 0 ? 'BEGIN' : `SAVEPOINT ${sp}`);
+  nivel++;
+  try {
+    const r = fn(...args);
+    nivel--;
+    db.exec(nivel === 0 ? 'COMMIT' : `RELEASE ${sp}`);
+    return r;
+  } catch (e) {
+    nivel--;
+    if (nivel === 0) db.exec('ROLLBACK');
+    else { db.exec(`ROLLBACK TO ${sp}`); db.exec(`RELEASE ${sp}`); }
+    throw e;
+  }
+};
 
 db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 

@@ -69,13 +69,22 @@ const FRONT = path.join(__dirname, '..', '..', 'frontend', 'dist');
 if (fs.existsSync(FRONT)) {
   app.use(express.static(FRONT));
   app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(FRONT, 'index.html')));
+} else {
+  console.warn('\n[aviso] Front-end não compilado (pasta frontend/dist não existe).');
+  console.warn('        Pare o servidor (Ctrl+C), rode "npm run build" na pasta do projeto e depois "npm start".\n');
+  app.get(/^\/(?!api).*/, (req, res) => res.status(503).type('html').send(
+    '<meta charset="utf-8"><div style="font-family:sans-serif;max-width:560px;margin:60px auto;color:#2a2219">' +
+    '<h2 style="color:#146167">O servidor está rodando, mas o front-end não foi compilado</h2>' +
+    '<p>Pare o servidor (Ctrl+C) e rode, na pasta do projeto:</p>' +
+    '<pre style="background:#faf8f2;padding:12px;border-radius:8px">npm run build\nnpm start</pre>' +
+    '<p>Se o build der erro de "vite não reconhecido", rode antes <code>npm install</code> dentro da pasta <code>frontend</code>.</p></div>'));
 }
 
 // Tratamento de erros
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   if (err instanceof HttpError) return res.status(err.status).json({ erro: err.message, ...(err.extra || {}) });
   if (err?.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ erro: 'Arquivo muito grande.' });
-  if (String(err?.message).includes('RAISE') || err?.code === 'SQLITE_CONSTRAINT_TRIGGER') return res.status(409).json({ erro: err.message });
+  if (String(err?.message).includes('RAISE') || err?.code === 'SQLITE_CONSTRAINT_TRIGGER' || err?.errcode === 1811) return res.status(409).json({ erro: err.message });
   console.error(err);
   res.status(500).json({ erro: 'Erro interno. Tente novamente.' });
 });
