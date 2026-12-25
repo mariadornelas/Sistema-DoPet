@@ -40,6 +40,8 @@ function textoPeriodo(visao, ref) {
 }
 
 const rotuloOrigem = (g) => (g.origem === 'retorno' ? 'Retorno' : `Procedimento${g.procedimento ? ': ' + g.procedimento : ''}`);
+/** Atendimentos mostram o status do próprio atendimento (rascunho, em andamento, concluído). */
+const statusBadge = (g) => <Badge v={g.evento === 'atendimento' ? g.status_atendimento : g.status} />;
 const rotuloEvento = (g) => g.animal || g.tutor || rotuloTipo(g.tipo) || 'Agendamento';
 
 /**
@@ -192,7 +194,7 @@ export default function Agenda() {
           <td><strong>{g.animal || '—'}</strong><div className="mute small">{g.tutor} {g.telefone && `· ${g.telefone}`}</div></td>
           <td>{rotuloTipo(g.tipo)}{g.origem && <div className="cal-origem">{rotuloOrigem(g)}{g.origem_numero && <> · <Link to={`/atendimentos/${g.origem_atendimento_id}`}>{g.origem_numero}</Link></>}</div>}{g.endereco && <div className="small">{g.endereco}</div>}{g.deslocamento_min ? <div className="mute small">Deslocamento estimado: {g.deslocamento_min} min</div> : null}{g.observacoes && <div className="mute small">{g.observacoes}</div>}</td>
           <td>{g.veterinario || '—'}</td>
-          <td><Badge v={g.status} />{g.cancelado_motivo && <div className="mute small">{g.cancelado_motivo}</div>}</td>
+          <td>{statusBadge(g)}{g.cancelado_motivo && <div className="mute small">{g.cancelado_motivo}</div>}</td>
           <td style={{ whiteSpace: 'nowrap' }}><Acoes g={g} /></td>
         </tr>))}</tbody>
     </table></div>
@@ -219,7 +221,7 @@ export default function Agenda() {
           </div>
         </div>
         <div className="cal-legenda">
-          <span><i className="st-agendado" />Agendado</span><span><i className="st-realizado" />Realizado</span><span><i className="st-cancelado" />Cancelado</span>
+          <span><i className="st-agendado" />Agendado</span><span><i className="st-em_andamento" />Em atendimento</span><span><i className="st-realizado" />Realizado</span><span><i className="st-cancelado" />Cancelado</span>
           {visao !== 'dia' && pode('agenda', 'criar') && <small className="cal-dica mute">{visao === 'mes' ? <>Clique em um dia para ver os detalhes<span className="so-desktop">, ou no + para agendar</span>.</> : 'Clique em um horário livre para agendar.'}</small>}
         </div>
         {loading && !data ? <Carregando /> : visao === 'mes' ? visaoMes() : visao === 'semana' ? visaoSemana() : visaoDia()}
@@ -229,8 +231,9 @@ export default function Agenda() {
         <Modal titulo={rotuloEvento(detalhe)} onClose={() => setDetalhe(null)} acoes={<><button className="btn" onClick={() => setDetalhe(null)}>Fechar</button><Acoes g={detalhe} /></>}>
           <dl className="cal-det">
             <dt>Data e hora</dt><dd>{deISO(detalhe.inicio.slice(0, 10)).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, {detalhe.inicio.slice(11, 16)}{detalhe.duracao_min ? ` (${detalhe.duracao_min} min)` : ''}</dd>
-            <dt>Status</dt><dd><Badge v={detalhe.status} />{detalhe.cancelado_motivo && <span className="mute small"> {detalhe.cancelado_motivo}</span>}</dd>
+            <dt>Status</dt><dd>{statusBadge(detalhe)}{detalhe.cancelado_motivo && <span className="mute small"> {detalhe.cancelado_motivo}</span>}</dd>
             <dt>Responsável</dt><dd>{detalhe.tutor || '—'}{detalhe.telefone && ` · ${detalhe.telefone}`}</dd>
+            {detalhe.evento === 'atendimento' && <><dt>Atendimento</dt><dd><Link to={`/atendimentos/${detalhe.atendimento_id}`}>{detalhe.atendimento_numero}</Link> <span className="mute small">criado direto em Atendimentos</span></dd></>}
             <dt>Tipo</dt><dd>{rotuloTipo(detalhe.tipo) || '—'}</dd>
             <dt>Profissional</dt><dd>{detalhe.veterinario || '—'}</dd>
             {detalhe.endereco && <><dt>Endereço</dt><dd>{detalhe.endereco}</dd></>}

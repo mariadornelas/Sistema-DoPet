@@ -247,6 +247,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 /* Cores por status */
 .st-agendado { --ev-bg: var(--verde-claro); --ev-bd: var(--verde); --ev-tx: var(--verde); }
 .st-realizado { --ev-bg: #e4f5ea; --ev-bd: #3aa564; --ev-tx: #1f7a43; }
+.st-em_andamento { --ev-bg: var(--laranja-claro); --ev-bd: var(--laranja); --ev-tx: #a85f1e; }
 .st-cancelado { --ev-bg: #f1eeea; --ev-bd: #a99f92; --ev-tx: #8a8177; }
 .cal-legenda i, .cal-pontos i { background: var(--ev-bd); }
 
