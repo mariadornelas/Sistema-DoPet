@@ -62,7 +62,7 @@ function salvarFilhos(id, b, userId) {
   if (Array.isArray(b.procedimentos)) {
     db.run('DELETE FROM procedimentos WHERE atendimento_id = ?', id);
     b.procedimentos.filter((p) => p.descricao).forEach((p) =>
-      db.insert('procedimentos', { atendimento_id: id, ...pick(p, ['descricao', 'situacao', 'data', 'profissional_id', 'observacao']) }));
+      db.insert('procedimentos', { atendimento_id: id, ...pick(p, ['descricao', 'situacao', 'data', 'profissional_id', 'observacao', 'agenda_id']) }));
   }
   if (Array.isArray(b.encaminhamentos)) {
     db.run('DELETE FROM encaminhamentos WHERE atendimento_id = ?', id);

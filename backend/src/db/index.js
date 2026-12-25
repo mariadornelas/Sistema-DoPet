@@ -39,6 +39,15 @@ db.transaction = (fn) => (...args) => {
 
 db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 
+/** Migrações: acrescenta colunas novas em bancos criados por versões anteriores. */
+const garantirColuna = (tabela, coluna, definicao) => {
+  if (!db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === coluna)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`);
+};
+garantirColuna('agenda', 'origem', 'TEXT');
+garantirColuna('agenda', 'origem_atendimento_id', 'INTEGER REFERENCES atendimentos(id)');
+garantirColuna('procedimentos', 'agenda_id', 'INTEGER REFERENCES agenda(id)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_agenda_origem ON agenda(origem_atendimento_id)');
+
 /** Helpers */
 db.all = (sql, ...p) => db.prepare(sql).all(...p);
 db.get = (sql, ...p) => db.prepare(sql).get(...p);
