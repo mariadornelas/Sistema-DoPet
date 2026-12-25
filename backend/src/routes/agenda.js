@@ -3,7 +3,7 @@ const router = require('express').Router();
 const db = require('../db');
 const { h, pick, dt } = require('../util');
 const { auditar } = require('../services/audit');
-const { HttpError, exigir } = require('../middleware/auth');
+const { HttpError, exigir, pode, escopoAtendimentos } = require('../middleware/auth');
 
 const campos = ['inicio', 'duracao_min', 'tutor_id', 'animal_id', 'veterinario_id', 'unidade_id', 'tipo', 'endereco', 'deslocamento_min', 'ordem_visita', 'observacoes', 'origem', 'origem_atendimento_id'];
 
@@ -15,13 +15,38 @@ router.get('/agenda', exigir('agenda', 'visualizar'), h((req, res) => {
   if (veterinario_id) { w.push('g.veterinario_id = ?'); p.push(veterinario_id); }
   if (status) { w.push('g.status = ?'); p.push(status); }
   if (origem_atendimento_id) { w.push('g.origem_atendimento_id = ?'); p.push(origem_atendimento_id); }
-  res.json(db.all(`SELECT g.*, t.nome tutor, an.nome animal, an.especie, u.nome veterinario, at.numero atendimento_numero, ao.numero origem_numero,
+  const agendamentos = db.all(`SELECT g.*, t.nome tutor, an.nome animal, an.especie, u.nome veterinario, at.numero atendimento_numero, ao.numero origem_numero,
       (SELECT descricao FROM procedimentos pr WHERE pr.agenda_id = g.id LIMIT 1) procedimento,
       (SELECT numero FROM tutor_telefones f WHERE f.tutor_id = g.tutor_id ORDER BY f.id LIMIT 1) telefone
     FROM agenda g LEFT JOIN tutores t ON t.id = g.tutor_id LEFT JOIN animais an ON an.id = g.animal_id
     LEFT JOIN usuarios u ON u.id = g.veterinario_id LEFT JOIN atendimentos at ON at.id = g.atendimento_id
     LEFT JOIN atendimentos ao ON ao.id = g.origem_atendimento_id
-    WHERE ${w.join(' AND ')} ORDER BY date(g.inicio), COALESCE(g.ordem_visita, 999), g.inicio`, ...p));
+    WHERE ${w.join(' AND ')} ORDER BY date(g.inicio), COALESCE(g.ordem_visita, 999), g.inicio`, ...p);
+
+  // Atendimentos criados fora da Agenda também aparecem no calendário (lidos direto da tabela de
+  // atendimentos, sem cópia). Os que vieram de um agendamento já aparecem pelo próprio agendamento.
+  let atendimentos = [];
+  if (pode(req.user, 'clinico', 'visualizar') && !status && !origem_atendimento_id) {
+    const esc = escopoAtendimentos(req.user, 'a');
+    const wa = ['a.status <> \'cancelado\'', 'NOT EXISTS (SELECT 1 FROM agenda g2 WHERE g2.atendimento_id = a.id)', esc.sql];
+    const pa = [...esc.params];
+    if (de) { wa.push('a.data >= ?'); pa.push(de); }
+    if (ate) { wa.push('a.data <= ?'); pa.push(ate); }
+    if (veterinario_id) { wa.push('a.veterinario_id = ?'); pa.push(veterinario_id); }
+    atendimentos = db.all(`SELECT a.id, a.numero, a.data, a.hora, a.tipo, a.status, a.animal_id, a.tutor_id, a.veterinario_id,
+        an.nome animal, an.especie, t.nome tutor, u.nome veterinario,
+        (SELECT numero FROM tutor_telefones f WHERE f.tutor_id = a.tutor_id ORDER BY f.id LIMIT 1) telefone
+      FROM atendimentos a JOIN animais an ON an.id = a.animal_id JOIN tutores t ON t.id = a.tutor_id LEFT JOIN usuarios u ON u.id = a.veterinario_id
+      WHERE ${wa.join(' AND ')}`, ...pa).map((a) => ({
+      id: `at-${a.id}`, evento: 'atendimento', inicio: `${a.data} ${(a.hora || '08:00').slice(0, 5)}:00`, sem_hora: !a.hora,
+      status: a.status === 'concluido' ? 'realizado' : 'em_andamento', status_atendimento: a.status,
+      tipo: a.tipo, animal_id: a.animal_id, tutor_id: a.tutor_id, veterinario_id: a.veterinario_id,
+      animal: a.animal, especie: a.especie, tutor: a.tutor, telefone: a.telefone, veterinario: a.veterinario,
+      atendimento_id: a.id, atendimento_numero: a.numero,
+    }));
+  }
+  const ordem = (g) => `${g.inicio.slice(0, 10)}|${String(g.ordem_visita || 999).padStart(4, '0')}|${g.inicio}`;
+  res.json([...agendamentos, ...atendimentos].sort((x, y) => (ordem(x) < ordem(y) ? -1 : ordem(x) > ordem(y) ? 1 : 0)));
 }));
 
 router.post('/agenda', exigir('agenda', 'criar'), h((req, res) => {
