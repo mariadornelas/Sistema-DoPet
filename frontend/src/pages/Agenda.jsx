@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import { useAuth } from '../auth';
-import { Busca } from '../components/extras';
-import { Badge, Card, Carregando, Field, hojeISO, Input, Modal, Page, rotuloTipo, Select, TextArea, useAcao, useApi, useApoio, useDialog, Vazio } from '../components/ui';
+import AgendamentoModal from '../components/AgendamentoModal';
+import { Badge, Card, Carregando, hojeISO, Input, Modal, Page, rotuloTipo, Select, useAcao, useApi, useApoio, useDialog, Vazio } from '../components/ui';
 
 /* ---------- Datas (sempre em horário local, ao meio-dia, para evitar saltos de fuso) ---------- */
 const pad = (n) => String(n).padStart(2, '0');
@@ -39,6 +39,7 @@ function textoPeriodo(visao, ref) {
   return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${fim}` : `${a.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })} – ${fim}`;
 }
 
+const rotuloOrigem = (g) => (g.origem === 'retorno' ? 'Retorno' : `Procedimento${g.procedimento ? ': ' + g.procedimento : ''}`);
 const rotuloEvento = (g) => g.animal || g.tutor || rotuloTipo(g.tipo) || 'Agendamento';
 
 /**
@@ -68,8 +69,10 @@ export default function Agenda() {
   const dlg = useDialog();
   const nav = useNavigate();
   const hoje = hojeISO();
-  const [ref, setRef] = useState(hoje);
-  const [visao, setVisaoState] = useState(() => localStorage.getItem('dopet_agenda_visao') || 'mes');
+  const [params] = useSearchParams();
+  const dataLink = /^\d{4}-\d{2}-\d{2}$/.test(params.get('data') || '') ? params.get('data') : null;
+  const [ref, setRef] = useState(dataLink || hoje);
+  const [visao, setVisaoState] = useState(() => (dataLink ? 'dia' : localStorage.getItem('dopet_agenda_visao') || 'mes'));
   const [vet, setVet] = useState('');
   const [edit, setEdit] = useState(null);
   const [detalhe, setDetalhe] = useState(null);
@@ -81,10 +84,6 @@ export default function Agenda() {
   const navegar = (n) => setRef(visao === 'mes' ? addMeses(ref, n) : addDias(ref, visao === 'semana' ? 7 * n : n));
   const novo = (inicio) => pode('agenda', 'criar') && setEdit({ inicio, tipo: 'domiciliar', veterinario_id: vet });
 
-  const salvar = async () => {
-    const r = await acao(() => (edit.id ? api.put(`/agenda/${edit.id}`, edit) : api.post('/agenda', edit)), edit.id ? 'Agendamento atualizado.' : 'Agendado.');
-    if (r) { setEdit(null); reload(); }
-  };
   const cancelar = async (g) => {
     const m = await dlg.prompt('Cancelar agendamento', { label: 'Motivo' });
     if (m && await acao(() => api.post(`/agenda/${g.id}/cancelar`, { motivo: m }), 'Agendamento cancelado.')) { setDetalhe(null); reload(); }
@@ -191,7 +190,7 @@ export default function Agenda() {
           </td>
           <td>{g.inicio.slice(11, 16)}{g.duracao_min ? <div className="mute small">{g.duracao_min} min</div> : null}</td>
           <td><strong>{g.animal || '—'}</strong><div className="mute small">{g.tutor} {g.telefone && `· ${g.telefone}`}</div></td>
-          <td>{rotuloTipo(g.tipo)}{g.endereco && <div className="small">{g.endereco}</div>}{g.deslocamento_min ? <div className="mute small">Deslocamento estimado: {g.deslocamento_min} min</div> : null}{g.observacoes && <div className="mute small">{g.observacoes}</div>}</td>
+          <td>{rotuloTipo(g.tipo)}{g.origem && <div className="cal-origem">{rotuloOrigem(g)}{g.origem_numero && <> · <Link to={`/atendimentos/${g.origem_atendimento_id}`}>{g.origem_numero}</Link></>}</div>}{g.endereco && <div className="small">{g.endereco}</div>}{g.deslocamento_min ? <div className="mute small">Deslocamento estimado: {g.deslocamento_min} min</div> : null}{g.observacoes && <div className="mute small">{g.observacoes}</div>}</td>
           <td>{g.veterinario || '—'}</td>
           <td><Badge v={g.status} />{g.cancelado_motivo && <div className="mute small">{g.cancelado_motivo}</div>}</td>
           <td style={{ whiteSpace: 'nowrap' }}><Acoes g={g} /></td>
@@ -238,28 +237,12 @@ export default function Agenda() {
             {detalhe.ordem_visita && <><dt>Ordem da visita</dt><dd>{detalhe.ordem_visita}º</dd></>}
             {detalhe.deslocamento_min && <><dt>Deslocamento</dt><dd>{detalhe.deslocamento_min} min</dd></>}
             {detalhe.observacoes && <><dt>Observações</dt><dd>{detalhe.observacoes}</dd></>}
+            {detalhe.origem && <><dt>Origem</dt><dd>{rotuloOrigem(detalhe)} {detalhe.origem_numero && <>do atendimento <Link to={`/atendimentos/${detalhe.origem_atendimento_id}`}>{detalhe.origem_numero}</Link></>}</dd></>}
           </dl>
         </Modal>
       )}
 
-      {edit && (
-        <Modal titulo={edit.id ? 'Editar / reagendar' : 'Novo agendamento'} largo onClose={() => setEdit(null)} acoes={<><button className="btn" onClick={() => setEdit(null)}>Cancelar</button><button className="btn primary" onClick={salvar}>Salvar</button></>}>
-          <div className="grid">
-            <Field label="Animal" span={2}>
-              {edit.animal_id ? <div className="acoes"><strong>{edit.animal}</strong> <span className="mute">{edit.tutor}</span><button className="btn sm" onClick={() => setEdit({ ...edit, animal_id: null, animal: null, tutor_id: null })}>Trocar</button></div>
-                : <Busca url="/animais" placeholder="Buscar animal" render={(a) => <>{a.nome} <span className="mute small">{a.tutor}</span></>} onSelect={(a) => setEdit({ ...edit, animal_id: a.id, animal: a.nome, tutor_id: a.tutor_id, tutor: a.tutor })} />}
-            </Field>
-            <Field label="Data e hora"><Input type="datetime-local" value={edit.inicio} onChange={(v) => setEdit({ ...edit, inicio: v })} /></Field>
-            <Field label="Duração (min)" opcional><Input type="number" value={edit.duracao_min} onChange={(v) => setEdit({ ...edit, duracao_min: v })} /></Field>
-            <Field label="Tipo"><Select value={edit.tipo} onChange={(v) => setEdit({ ...edit, tipo: v })} options={apoio.listaCod('tipo_atendimento')} /></Field>
-            <Field label="Profissional"><Select value={edit.veterinario_id} onChange={(v) => setEdit({ ...edit, veterinario_id: v })} options={vets} /></Field>
-            <Field label="Ordem da visita no dia" opcional><Input type="number" min="1" value={edit.ordem_visita} onChange={(v) => setEdit({ ...edit, ordem_visita: v })} /></Field>
-            <Field label="Deslocamento estimado (min)" opcional><Input type="number" value={edit.deslocamento_min} onChange={(v) => setEdit({ ...edit, deslocamento_min: v })} /></Field>
-            <Field label="Endereço" opcional span={4} hint="Em visitas domiciliares, se vazio, usa o endereço do responsável."><Input value={edit.endereco} onChange={(v) => setEdit({ ...edit, endereco: v })} /></Field>
-            <Field label="Observações" opcional span={4}><TextArea rows={2} value={edit.observacoes} onChange={(v) => setEdit({ ...edit, observacoes: v })} /></Field>
-          </div>
-        </Modal>
-      )}
+      {edit && <AgendamentoModal inicial={edit} onClose={() => setEdit(null)} onSalvo={() => { setEdit(null); reload(); }} />}
     </Page>
   );
 }

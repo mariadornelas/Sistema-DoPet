@@ -304,3 +304,6 @@ td.num, th.num { text-align: right; white-space: nowrap; }
   .cal-pontos { display: flex; justify-content: center; }
   .cal-dow { padding: 6px 2px; font-size: 11px; }
 }
+.cal-origem { font-size: 12px; color: var(--laranja-2); font-weight: 600; }
+.ag-item { padding: 7px 0; border-bottom: 1px solid #efe9df; }
+.ag-item:last-child { border-bottom: 0; }

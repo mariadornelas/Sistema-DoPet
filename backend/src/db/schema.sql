@@ -271,6 +271,8 @@ CREATE TABLE IF NOT EXISTS agenda (
   status                  TEXT NOT NULL DEFAULT 'agendado' CHECK (status IN ('agendado','realizado','cancelado')),
   observacoes             TEXT,
   atendimento_id          INTEGER REFERENCES atendimentos(id),
+  origem                  TEXT,                  -- 'retorno' ou 'procedimento' quando agendado a partir de um prontuário
+  origem_atendimento_id   INTEGER REFERENCES atendimentos(id),
   cancelado_motivo        TEXT,
   cancelado_por           INTEGER REFERENCES usuarios(id),
   criado_por              INTEGER REFERENCES usuarios(id),
@@ -408,6 +410,7 @@ CREATE TABLE IF NOT EXISTS procedimentos (
   data            TEXT,
   profissional_id INTEGER REFERENCES usuarios(id),
   observacao      TEXT,
+  agenda_id       INTEGER REFERENCES agenda(id),   -- agendamento criado para este procedimento
   removido        INTEGER NOT NULL DEFAULT 0
 );
 

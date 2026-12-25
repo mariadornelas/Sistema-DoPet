@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import { useAuth } from '../auth';
+import AgendamentoModal from '../components/AgendamentoModal';
 import { Busca, lerImagem, SignaturePad } from '../components/extras';
 import {
   agoraLocal, Badge, Card, Carregando, Check, Chips, Erro, Field, fmtData, fmtDataHora, hojeISO, idade, Input, Modal, Page,
@@ -369,6 +370,7 @@ export default function Prontuario() {
             {![a.animal.sexo, a.animal.porte, a.animal.peso_atual, a.animal.temperamento, a.animal.ultima_vacinacao_data].some(Boolean) && <div className="mute">Sem dados adicionais no cadastro. <Link to={`/animais/${a.animal_id}/editar`}>Completar</Link></div>}
             {a.animal.temperamento_obs && <div className="alerta warn" style={{ marginTop: 6 }}>{a.animal.temperamento_obs}</div>}
           </Card>
+          {pode('agenda', 'visualizar') && <AgendaDoAtendimento id={id} a={a} f={f} ro={ro} setCampo={setCampo} semRetorno={oculto('retorno')} />}
           <Card titulo={`Histórico (${a.anteriores.length})`} className="small side-card">
             {!a.anteriores.length ? <div className="mute">Primeiro atendimento registrado.</div> : a.anteriores.map((x) => (
               <div key={x.id} style={{ borderBottom: '1px solid #eef2f0', padding: '6px 0' }}>
@@ -428,6 +430,77 @@ function ListaTexto({ itens, onChange, ro, placeholder }) {
       ))}
       {!ro && <div><button type="button" className="btn sm" onClick={() => onChange([...itens, ''])}>+ Adicionar item</button></div>}
     </div>
+  );
+}
+
+/**
+ * Liga o prontuário à Agenda: retorno recomendado e procedimentos marcados como "Agendado"
+ * ganham um botão para criar o agendamento, que fica vinculado a este atendimento.
+ * Fica fora do formulário para funcionar também com o atendimento concluído.
+ */
+function AgendaDoAtendimento({ id, a, f, ro, setCampo, semRetorno }) {
+  const { pode } = useAuth();
+  const [agendas, setAgendas] = useState(null);
+  const [modal, setModal] = useState(null);
+  const carregar = useCallback(() => api.get('/agenda' + qs({ origem_atendimento_id: id })).then(setAgendas).catch(() => setAgendas([])), [id]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  const D = f.dados || {};
+  const lista = agendas || [];
+  const ativo = (g) => g && g.status !== 'cancelado';
+  const retornos = lista.filter((g) => g.origem === 'retorno');
+  const retornoAg = [...retornos].reverse().find(ativo) || retornos[retornos.length - 1];
+  const procs = (f.procedimentos || []).map((p, i) => ({ p, i })).filter(({ p }) => p.situacao === 'agendado' && p.descricao);
+  const usados = new Set([retornoAg?.id, ...procs.map(({ p }) => Number(p.agenda_id))]);
+  const outros = lista.filter((g) => !usados.has(g.id) && ativo(g));
+  const temRetorno = !semRetorno && (D.retorno_data || D.retorno_intervalo);
+  const podeCriar = pode('agenda', 'criar');
+  const base = { animal_id: a.animal_id, animal: a.animal_nome, tutor_id: a.tutor_id, tutor: a.tutor.nome, tipo: a.tipo, veterinario_id: a.veterinario_id, origem_atendimento_id: Number(id) };
+
+  const quando = (g) => (
+    <><Link to={`/agenda?data=${g.inicio.slice(0, 10)}`}>{fmtData(g.inicio.slice(0, 10))} às {g.inicio.slice(11, 16)}</Link> <Badge v={g.status} /></>
+  );
+  const situacao = (g, abrir, rotuloBotao) => (ativo(g) ? <div>Na agenda: {quando(g)}</div> : (
+    <div className="acoes" style={{ marginTop: 4 }}>
+      {g && <span className="mute">Agendamento cancelado.</span>}
+      {podeCriar ? <button className="btn sm primary" onClick={abrir}>{g ? 'Agendar de novo' : rotuloBotao}</button> : !g && <span className="mute">Ainda não está na agenda.</span>}
+    </div>
+  ));
+
+  const agendarRetorno = () => setModal({
+    inicial: { ...base, inicio: `${D.retorno_data || hojeISO()}T08:00`, origem: 'retorno', observacoes: `Retorno${D.retorno_intervalo ? ` (${D.retorno_intervalo})` : ''}` },
+  });
+  const agendarProc = (p, i) => setModal({
+    inicial: { ...base, inicio: `${p.data || hojeISO()}T08:00`, veterinario_id: p.profissional_id || a.veterinario_id, origem: 'procedimento', procedimento_id: p.id, observacoes: `Procedimento: ${p.descricao}` },
+    indice: i,
+  });
+  const salvo = (novoId) => {
+    // Em rascunho, guarda o vínculo no próprio item (o salvamento automático o envia ao servidor).
+    if (modal.indice !== undefined && !ro) setCampo('procedimentos', f.procedimentos.map((x, j) => (j === modal.indice ? { ...x, agenda_id: novoId } : x)));
+    setModal(null);
+    carregar();
+  };
+
+  return (
+    <Card titulo="Agenda" className="small side-card">
+      {agendas === null ? <div className="mute">Carregando…</div> : <>
+        {!temRetorno && !procs.length && !outros.length && <div className="mute">Para agendar daqui, informe a data de retorno ou marque um procedimento como "Agendado".</div>}
+        {temRetorno && (
+          <div className="ag-item">
+            <strong>Retorno</strong> <span className="mute">{[D.retorno_data && fmtData(D.retorno_data), D.retorno_intervalo].filter(Boolean).join(' · ')}</span>
+            {situacao(retornoAg, agendarRetorno, 'Agendar retorno')}
+          </div>
+        )}
+        {procs.map(({ p, i }) => (
+          <div key={i} className="ag-item">
+            <strong>{p.descricao}</strong> {p.data && <span className="mute">{fmtData(p.data)}</span>}
+            {situacao(lista.find((g) => g.id === Number(p.agenda_id)), () => agendarProc(p, i), 'Agendar')}
+          </div>
+        ))}
+        {outros.length > 0 && <div className="ag-item"><span className="mute">Outros agendamentos deste atendimento:</span>{outros.map((g) => <div key={g.id}>{g.origem === 'retorno' ? 'Retorno' : g.procedimento || 'Procedimento'}: {quando(g)}</div>)}</div>}
+      </>}
+      {modal && <AgendamentoModal inicial={modal.inicial} onClose={() => setModal(null)} onSalvo={salvo} aviso="Este agendamento ficará ligado a este atendimento e aparecerá na Agenda." />}
+    </Card>
   );
 }
 
